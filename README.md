@@ -28,6 +28,7 @@ There is now the optional additional script softwareupdaterXL.bat.
 - Audacity
 - Bleachbit
 - Blender
+- Brave
 - Ccleaner
 - Cdburnerxp
 - Chrome
