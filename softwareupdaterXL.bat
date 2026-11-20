@@ -199,6 +199,9 @@ REM "Without MorseHub"
 :install-chrome
 (for %%a IN (Chrome*Setup*.exe) DO echo %%a && %%a /silent /install && del %%a )
 
+:install-brave
+(for %%a IN (Brave*Setup*.exe) DO echo %%a && %%a /silent /install && del %%a )
+
 :install-msedge-new
 (for %%a IN (MicrosoftEdgeEnterprise*.msi) DO echo %%a && msiexec.exe /i %%a /q /norestart && del %%a )
 
