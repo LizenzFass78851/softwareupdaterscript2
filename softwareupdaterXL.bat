@@ -7,6 +7,13 @@ TITLE SW-Updater-Script
 SET X86-UNINSTALL-REG="HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
 SET X64-UNINSTALL-REG="HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
 
+SET "UCPWSH=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%UCPWSH%" SET "UCPWSH=%SystemRoot%\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%UCPWSH%" (
+    SET "UCPWSH="
+    for /f "delims=" %%P in ('where.exe powershell.exe 2^>nul') do if not defined UCPWSH set "UCPWSH=%%P"
+)
+
 :install-net-framework-3.5-for-windows-11
 (for %%a IN ("DotNet35Setup*.exe") DO echo %%a && "%%a" /install /quiet /norestart && del %%a )
 
@@ -244,7 +251,67 @@ IF EXIST "%USERPROFILE%\Desktop\SUMo Home Page.URL" del "%USERPROFILE%\Desktop\S
 (for %%a IN (UniGetUI.Installer*.exe) DO echo %%a && %%a /SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS && del %%a )
 
 :install-ucheck
-(for %%a IN (UCheck_setup*.exe) DO echo %%a && %%a /SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART && del %%a )
+if not defined UCPWSH (
+    echo.
+    echo [INFO] PowerShell was not found!
+    echo UCheck installation will be skipped.
+    echo The setup file will be kept.
+    echo.
+) else (
+    for %%A IN (UCheck_setup*.exe) DO (
+        echo %%A
+
+        set "UC_SETUP=%%A"
+
+        "%UCPWSH%" -NoProfile -ExecutionPolicy Bypass -Command ^
+          "$installer = [IO.Path]::GetFullPath($env:UC_SETUP);" ^
+          "$before = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -ieq 'UCheck.exe' } | ForEach-Object { [int]$_.ProcessId });" ^
+          "$launcher = Start-Process -FilePath $installer -ArgumentList '/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru;" ^
+          "$deadline = (Get-Date).AddMinutes(3);" ^
+          "$uc = $null;" ^
+          "while ((Get-Date) -lt $deadline) {" ^
+          "  $uc = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -ieq 'UCheck.exe' -and $_.ProcessId -notin $before -and $_.CommandLine -match '(?i)(^|\s)-accept_eula(\s|$)' } | Select-Object -First 1;" ^
+          "  if ($uc) { break };" ^
+          "  Start-Sleep -Milliseconds 250;" ^
+          "};" ^
+          "if (-not $uc) { Write-Error 'UCheck with -accept_eula was not detected'; exit 2 };" ^
+          "Write-Host 'UCheck started. Stopping installer...';" ^
+          "Start-Sleep -Milliseconds 500;" ^
+          "$getSetup = { Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { ($_.ExecutablePath -and $_.ExecutablePath.Equals($installer,[StringComparison]::OrdinalIgnoreCase)) -or ($_.CommandLine -and $_.CommandLine.IndexOf($installer,[StringComparison]::OrdinalIgnoreCase) -ge 0 -and $_.CommandLine -match '(?i)/SL5=') } };" ^
+          "$deadline = (Get-Date).AddSeconds(10);" ^
+          "do {" ^
+          "  $targets = @(& $getSetup);" ^
+          "  foreach ($p in $targets) { Write-Host ('Stopping setup process PID ' + $p.ProcessId + ' (' + $p.Name + ')'); & taskkill.exe /PID $p.ProcessId /F 2>$null | Out-Null };" ^
+          "  $launcher.Refresh();" ^
+          "  if (-not $launcher.HasExited) { & taskkill.exe /PID $launcher.Id /F 2>$null | Out-Null };" ^
+          "  Start-Sleep -Milliseconds 300;" ^
+          "  $remaining = @(& $getSetup);" ^
+          "} while (($remaining.Count -gt 0 -or -not $launcher.HasExited) -and (Get-Date) -lt $deadline);" ^
+          "$launcher.Refresh();" ^
+          "if ($remaining.Count -gt 0 -or -not $launcher.HasExited) { Write-Error 'Setup process could not be terminated'; exit 3 };" ^
+          "$deleted = $false;" ^
+          "for ($i=0; $i -lt 10; $i++) {" ^
+          "  try {" ^
+          "    if (-not (Test-Path -LiteralPath $installer)) { $deleted = $true; break };" ^
+          "    Remove-Item -LiteralPath $installer -Force -ErrorAction Stop;" ^
+          "    if (-not (Test-Path -LiteralPath $installer)) { $deleted = $true; break };" ^
+          "  } catch {};" ^
+          "  Start-Sleep -Milliseconds 500;" ^
+          "};" ^
+          "if (-not $deleted) { Write-Error 'Setup file could not be deleted'; exit 4 };" ^
+          "Write-Host 'Installer stopped and setup file deleted.';" ^
+          "exit 0"
+
+        if errorlevel 1 (
+            echo [ERROR] UCheck installation did not complete successfully!
+            echo Setup file will be kept.
+        ) else (
+            echo [OK] UCheck installed, started, and installer stopped.
+        )
+
+        set "UC_SETUP="
+    )
+)
 
 :install-office-msi-updates
 (for %%a IN (*x-none.msp) DO echo %%a && msiexec.exe /p %%a /q /norestart && del %%a )
