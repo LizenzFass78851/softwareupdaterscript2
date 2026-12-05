@@ -46,6 +46,9 @@ for %%a IN (jre-8u*-windows-x64.exe) DO (
     %%a /s && del %%a
 )
 
+:install-openjdk-eclipse-temurin
+(for %%a IN (OpenJDK*-jre_*_windows_hotspot_*.msi) DO echo %%a && msiexec.exe /i %%a /q /norestart && del %%a )
+
 :install-7zip
 for %%a IN (7z*.exe) DO (
     echo %%a
