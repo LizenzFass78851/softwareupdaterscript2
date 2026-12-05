@@ -54,6 +54,7 @@ There is now the optional additional script softwareupdaterXL.bat.
 - Notepadpp
 - Office Msi Updates
 - Onlyoffice
+- Openjdk Eclipse Temurin
 - Paint Net
 - Pdf24 Creator
 - Putty
