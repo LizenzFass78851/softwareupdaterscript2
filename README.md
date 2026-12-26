@@ -22,6 +22,18 @@ There is now the optional additional script softwareupdaterXL.bat.
 | [XL updater](./softwareupdaterXL.bat) |
 
 ### Supported Silent Install of Software
+
+#### X variant
+- Firefox
+- Greenshot
+- Inkscape
+- Keepass 2
+- Notepadpp
+- Office Msi Updates
+- Readerdc Exe Setup
+- Readerdc Update Pack
+
+#### XL variant
 - 7zip
 - Anydesk
 - Ashampoo Burning Studio
