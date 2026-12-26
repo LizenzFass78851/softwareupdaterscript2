@@ -3,15 +3,23 @@ set -euo pipefail
 
 PATCHTHEFILE=README.md
 TEMPFILE=$(mktemp)
-SOFTWARE_LIST=$(mktemp)
-trap 'rm -f "$TEMPFILE" "$SOFTWARE_LIST"' EXIT
+XL_SOFTWARE_LIST=$(mktemp)
+X_SOFTWARE_LIST=$(mktemp)
+trap 'rm -f "$TEMPFILE" "$XL_SOFTWARE_LIST" "$X_SOFTWARE_LIST"' EXIT
 
-grep ":install" softwareupdaterXL.bat \
-  | sed 's#^:install-##g' \
-  | tr '-' ' ' \
-  | sed -r 's/(A-Z)/\L\1/g ; s/(\<[a-zA-Z])/\U\1/g' \
-  | sort > "$SOFTWARE_LIST"
+make_software_list() {
+  local script="$1"
+  local output="$2"
 
+  grep '^:install-' "$script" \
+    | sed 's#^:install-##g' \
+    | tr '-' ' ' \
+    | sed -r 's/(A-Z)/\L\1/g ; s/(\<[a-zA-Z])/\U\1/g' \
+    | sort -u > "$output"
+}
+
+make_software_list softwareupdaterXL.bat "$XL_SOFTWARE_LIST"
+make_software_list softwareupdaterX.bat "$X_SOFTWARE_LIST"
 
 cat <<'EOF' > "$TEMPFILE"
 # Software Updater Script 2
@@ -38,10 +46,21 @@ There is now the optional additional script softwareupdaterXL.bat.
 | [XL updater](./softwareupdaterXL.bat) |
 
 ### Supported Silent Install of Software
+
+#### X variant
 EOF
 
 while IFS= read -r software; do
   printf -- '- %s\n' "$software" >> "$TEMPFILE"
-done < "$SOFTWARE_LIST"
+done < "$X_SOFTWARE_LIST"
+
+cat <<'EOF' >> "$TEMPFILE"
+
+#### XL variant
+EOF
+
+while IFS= read -r software; do
+  printf -- '- %s\n' "$software" >> "$TEMPFILE"
+done < "$XL_SOFTWARE_LIST"
 
 mv "$TEMPFILE" "$PATCHTHEFILE"
